@@ -1,0 +1,55 @@
+### REF-38 — Ajuste datas futuras e substitua idDoador conforme os dados do banco.
+@host = http://localhost:8080
+@idDoador = 1
+@doacaoId = 1
+
+### Criar doação válida (201)
+POST {{host}}/api/doacoes
+Content-Type: application/json
+
+{
+  "idDoador": {{idDoador}},
+  "nomeAlimento": "Cestas de hortifrúti",
+  "descricao": "20 kits para retirada",
+  "quantidadeDisponivel": 20,
+  "dataHoraPreparo": null,
+  "validadeConsumo": "2027-06-01T18:00:00",
+  "armazenamentoConservacao": "Manter em local fresco",
+  "declaracaoDoadorAceite": true,
+  "localRetirada": "Rua Central, 54",
+  "horarioLimiteRetirada": "2027-06-01T15:00:00",
+  "fotoUrl": null
+}
+
+### Listar todas e filtrar por doador/status (200)
+GET {{host}}/api/doacoes?status=DISPONIVEL&idDoador={{idDoador}}
+
+### Buscar por ID (200 ou 404)
+GET {{host}}/api/doacoes/{{doacaoId}}
+
+### Quantidade inválida (400 na validação de DTO)
+POST {{host}}/api/doacoes
+Content-Type: application/json
+
+{
+  "idDoador": {{idDoador}},
+  "nomeAlimento": "Marmitas",
+  "quantidadeDisponivel": 0,
+  "validadeConsumo": "2027-06-01T18:00:00",
+  "armazenamentoConservacao": "Refrigerado",
+  "declaracaoDoadorAceite": true,
+  "localRetirada": "Rua Central, 54",
+  "horarioLimiteRetirada": "2027-06-01T15:00:00"
+}
+
+### Cancelar sem motivo (400 na validação de DTO)
+DELETE {{host}}/api/doacoes/{{doacaoId}}
+Content-Type: application/json
+
+{"motivo": ""}
+
+### Cancelar com justificativa (200)
+DELETE {{host}}/api/doacoes/{{doacaoId}}
+Content-Type: application/json
+
+{"motivo": "Impossibilidade de conservar os alimentos"}
