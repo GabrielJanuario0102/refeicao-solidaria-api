@@ -1,0 +1,45 @@
+### REF-47: roteiro HTTP (requer dados existentes; IDs abaixo são exemplos)
+@base = http://localhost:8080/api/solicitacoes
+@idDoacao = 1
+@idInstituicao = 2
+@idDoador = 1
+@idSolicitacao = 1
+
+### Criar pedido
+POST {{base}}
+Content-Type: application/json
+
+{"idDoacao": {{idDoacao}}, "idInstituicao": {{idInstituicao}}, "quantidadeSolicitada": 2}
+
+### Listar pedidos
+GET {{base}}
+
+### Filtrar instituição
+GET {{base}}?idInstituicao={{idInstituicao}}
+
+### Consultar pedido
+GET {{base}}/{{idSolicitacao}}
+
+### Aprovar
+PATCH {{base}}/{{idSolicitacao}}/aprovar
+Content-Type: application/json
+
+{"idDoador": {{idDoador}}}
+
+### Recusar outro pedido ainda pendente (ajustar ID conforme criação)
+PATCH {{base}}/{{idSolicitacao}}/recusar
+Content-Type: application/json
+
+{"idDoador": {{idDoador}}, "motivo": "Não há condições de retirada"}
+
+### Cancelar outro pedido ainda pendente (ajustar ID conforme criação)
+PATCH {{base}}/{{idSolicitacao}}/cancelar
+Content-Type: application/json
+
+{"idInstituicao": {{idInstituicao}}, "motivo": "A instituição não precisa mais das porções"}
+
+### Quantidade inválida (esperado 400 por validação @Positive do DTO)
+POST {{base}}
+Content-Type: application/json
+
+{"idDoacao": {{idDoacao}}, "idInstituicao": {{idInstituicao}}, "quantidadeSolicitada": 0}
