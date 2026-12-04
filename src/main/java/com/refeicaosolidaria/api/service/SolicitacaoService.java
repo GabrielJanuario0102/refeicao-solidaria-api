@@ -87,29 +87,54 @@ public class SolicitacaoService {
 
     @Transactional
     public SolicitacaoResposta recusar(Long id, Long idDoador, String motivo) {
+        validarMotivo(motivo);
         Solicitacao pedido = bloquearPedido(id);
         exigirPendente(pedido);
         if (idDoador == null || !idDoador.equals(pedido.getDoacao().getDoador().getId())) {
             throw new RegraNegocioException("Somente o doador da publicação pode recusar.");
         }
         pedido.setStatus(StatusSolicitacao.RECUSADA);
-        pedido.setMotivoCancelamento(motivo == null ? null : motivo.trim());
+        pedido.setMotivoCancelamento(motivo.trim());
         return SolicitacaoResposta.de(solicitacoes.save(pedido));
     }
 
     @Transactional
     public SolicitacaoResposta cancelar(Long id, Long idInstituicao, String motivo) {
+        validarMotivo(motivo);
         Solicitacao pedido = bloquearPedido(id);
-        exigirPendente(pedido);
         if (idInstituicao == null || !idInstituicao.equals(pedido.getInstituicao().getId())) {
             throw new RegraNegocioException("Somente a instituição solicitante pode cancelar.");
         }
-        if (motivo == null || motivo.isBlank()) {
-            throw new RegraNegocioException("Informe o motivo do cancelamento.");
+        if (pedido.getStatus() != StatusSolicitacao.PENDENTE
+                && pedido.getStatus() != StatusSolicitacao.APROVADA) {
+            throw new RegraNegocioException("Esta solicitação não pode mais ser cancelada.");
+        }
+        if (pedido.getStatus() == StatusSolicitacao.APROVADA) {
+            Doacao doacao = doacoes.bloquearPorId(pedido.getDoacao().getId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Doação não encontrada."));
+            if (doacao.getStatus() != StatusDoacao.PARCIALMENTE_RESERVADA
+                    && doacao.getStatus() != StatusDoacao.TOTALMENTE_RESERVADA) {
+                throw new RegraNegocioException("A doação já avançou e não permite devolver o saldo.");
+            }
+            doacao.setQuantidadeDisponivel(doacao.getQuantidadeDisponivel() + pedido.getQuantidadeSolicitada());
+            boolean outrasAprovadas = solicitacoes.findByDoacao_Id(doacao.getId()).stream()
+                .anyMatch(s -> !Objects.equals(s.getId(), pedido.getId())
+                    && s.getStatus() == StatusSolicitacao.APROVADA);
+            doacao.setStatus(outrasAprovadas ? StatusDoacao.PARCIALMENTE_RESERVADA : StatusDoacao.DISPONIVEL);
+            doacoes.save(doacao);
         }
         pedido.setStatus(StatusSolicitacao.CANCELADA);
         pedido.setMotivoCancelamento(motivo.trim());
         return SolicitacaoResposta.de(solicitacoes.save(pedido));
+    }
+
+    private static void validarMotivo(String motivo) {
+        if (motivo == null || motivo.isBlank()) {
+            throw new RegraNegocioException("Informe o motivo da recusa ou cancelamento.");
+        }
+        if (motivo.trim().length() > 500) {
+            throw new RegraNegocioException("O motivo deve ter até 500 caracteres.");
+        }
     }
 
     private Solicitacao bloquearPedido(Long id) {
