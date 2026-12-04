@@ -70,14 +70,14 @@ public class DoacaoService {
 
     @Transactional
     public DoacaoResposta editar(Long id, DoacaoRequisicao dados) {
-        Doacao doacao = buscarEntidade(id);
+        validar(dados);
+        Doacao doacao = buscarEntidadeParaAlteracao(id);
         if (doacao.getStatus() != StatusDoacao.DISPONIVEL) {
             throw new RegraNegocioException("A edição só é permitida enquanto a doação estiver disponível.");
         }
         if (!doacao.getDoador().getId().equals(dados.idDoador())) {
             throw new RegraNegocioException("Não é possível alterar o doador de uma publicação.");
         }
-        validar(dados);
         preencher(doacao, dados);
         return DoacaoResposta.de(doacoes.save(doacao));
     }
@@ -87,7 +87,10 @@ public class DoacaoService {
         if (motivo == null || motivo.isBlank()) {
             throw new RegraNegocioException("Informe o motivo do cancelamento.");
         }
-        Doacao doacao = buscarEntidade(id);
+        if (motivo.trim().length() > 500) {
+            throw new RegraNegocioException("O motivo deve ter até 500 caracteres.");
+        }
+        Doacao doacao = buscarEntidadeParaAlteracao(id);
         if (doacao.getStatus() != StatusDoacao.DISPONIVEL
                 && doacao.getStatus() != StatusDoacao.PARCIALMENTE_RESERVADA) {
             throw new RegraNegocioException("A doação não pode ser cancelada no estado atual.");
@@ -106,6 +109,12 @@ public class DoacaoService {
 
     private Doacao buscarEntidade(Long id) {
         return doacoes.findById(id).orElseThrow(
+                () -> new RecursoNaoEncontradoException("Doação não encontrada: " + id));
+    }
+
+    // Utilizado nas alterações para serializar concorrência com aprovação de solicitações.
+    private Doacao buscarEntidadeParaAlteracao(Long id) {
+        return doacoes.bloquearPorId(id).orElseThrow(
                 () -> new RecursoNaoEncontradoException("Doação não encontrada: " + id));
     }
 
