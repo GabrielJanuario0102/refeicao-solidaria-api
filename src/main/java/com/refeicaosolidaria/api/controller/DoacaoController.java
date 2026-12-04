@@ -45,4 +45,10 @@ public class DoacaoController {
                                    @Valid @RequestBody CancelamentoDoacaoRequisicao dados) {
         return service.cancelar(id, dados.motivo());
     }
+
+    @PatchMapping("/{id}/cancelar")
+    public DoacaoResposta cancelarPorPatch(@PathVariable Long id,
+                                           @Valid @RequestBody CancelamentoDoacaoRequisicao dados) {
+        return service.cancelar(id, dados.motivo());
+    }
 }
